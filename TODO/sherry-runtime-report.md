@@ -385,4 +385,28 @@ Doc-tests gambling             ... test result: ok. 0 passed; 0 failed
   从未走到有缺陷的真实实现，故 2 个测试全绿仍漏掉此 bug。
 - 建议修复：在 `_singleton.py` 模块级初始化 `_manager: BrowserManager | None = None`
   （并把 `_manager.py` 里孤立的那行删除，避免两处状态分叉），再补一个不打桩、直接调
-  `get_browser_manager()` 的回归测试。**尚未修改 Sherry 代码**，等用户确认是否下发修复。
+  `get_browser_manager()` 的回归测试。
+
+### 修复已完成（2026-12-13 23:38，直接修，未走 WS 下发）
+
+用户决定「直接修」，已在 sherry_agent dev 分支提交 `1d73b193 fix(browser): initialize _manager in singleton accessor module`：
+
+- `_singleton.py`：模块级新增 `_manager: BrowserManager | None = None`（带回归说明注释），
+  与 `global _manager` 的访问器同处一个模块。
+- `_manager.py`：删除孤立的 `_manager` 定义与「singleton」分节注释，避免状态分叉。
+- 新增 `tests/server/test_browser_manager_singleton.py`：3 个测试直接调真实的
+  `get_browser_manager` / `reset_browser_manager`（只把 `BrowserManager` 类换成假实现，
+  不拉起 Chromium），覆盖「不抛 NameError / 单例语义 / reset 后新建」。
+
+验证证据：
+
+- 修复前真实调用：`hasattr(s, "_manager") == False`，`get_browser_manager()` 抛 `NameError`。
+- 修复后真实调用：`has _manager: True`、`get_browser_manager OK: BrowserManager`、
+  `singleton same: True`、`reset OK`。
+- 测试：新增文件 + `test_clear_session_browser_pages.py` 共 **5 passed**；
+  扩大到 `test_browser_endpoints.py` + `test_browser_ws.py` +
+  `test_clear_session_browser_pages.py` + `test_browser_manager_singleton.py` 共 **28 passed**。
+- pre-commit 门禁：i18n alignment（无文件跳过）、non-English in comments 通过、
+  commitlint（angular）通过；提交成功。
+
+结论：该 Sherry 运行时 bug 已修复并有回归测试守住；此前的 warning 不会再出现。
