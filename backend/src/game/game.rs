@@ -19,6 +19,14 @@ pub enum GameState{
     Finished
 }
 
+/// 玩家主动动作；Phase 3 的 HTTP handler 会驱动它。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Fold,
+    Call,
+    Raise(u32),
+}
+
 impl fmt::Display for GameState {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
@@ -60,7 +68,7 @@ pub struct Game {
     current_players : Arc<Mutex<Vec<Arc<Player>>>>,
     current_action_players : Arc<Mutex<Vec<Arc<Player>>>>,
     game_item: Arc<Mutex<Vec<Arc<dyn GameItem>>>>,
-    game_rule: &'static mut GameRule,
+    game_rule: Arc<GameRule>,
     game_state: Arc<Mutex<GameState>>,
     game_context: Arc<Mutex<HashMap<String, Arc<dyn Any + Send + Sync>>>>,
     game_timer_for_whole: Mutex<Option<Timer<Tuple>>>,
@@ -70,7 +78,7 @@ pub struct Game {
 impl Game {
     pub fn new(
         game_item: Arc<Mutex<Vec<Arc<dyn GameItem>>>>,
-        game_rule: &'static mut GameRule,
+        game_rule: Arc<GameRule>,
     ) -> Self {
         Game {
             current_players:Arc::new(Mutex::new(Vec::new())),
@@ -99,7 +107,7 @@ impl Game {
         let tuple_clone = tuple.clone();
 
         if let Some(cb_times_method) = self.game_rule.game_timer_times_method{
-            let game_timeout:Box<dyn FnMut(Option<Arc<Tuple>>)->()>
+            let game_timeout:Box<dyn FnMut(Option<Arc<Tuple>>) -> () + Send + Sync>
                 = Box::new(|option_tuple: Option<Arc<Tuple>>| {
                 if let Some(tuple) = option_tuple {
                     let players_clone = tuple.0.clone();
@@ -122,7 +130,7 @@ impl Game {
 
         if let Some(cb_times_method) = self.game_rule.players_timer_times_method{
 
-            let player_timeout:Box<dyn FnMut(Option<Arc<Tuple>>)->()>
+            let player_timeout:Box<dyn FnMut(Option<Arc<Tuple>>) -> () + Send + Sync>
                 = Box::new(|option_tuple: Option<Arc<Tuple>>| {
                 if let Some(tuple) = option_tuple {
                     let players_clone = tuple.0.clone();
@@ -307,6 +315,25 @@ impl Game {
             self.game_context.clone()
         );
     }
+
+    /// Phase 3 会在这里接入下注/弃牌逻辑；当前先提供稳定入口。
+    pub fn player_action(&mut self, _player: Arc<Player>, _action: Action) -> () {}
+
+    pub fn current_players(&self) -> Arc<Mutex<Vec<Arc<Player>>>> {
+        self.current_players.clone()
+    }
+
+    pub fn game_items(&self) -> Arc<Mutex<Vec<Arc<dyn GameItem>>>> {
+        self.game_item.clone()
+    }
+
+    pub fn game_context(&self) -> Arc<Mutex<HashMap<String, Arc<dyn Any + Send + Sync>>>> {
+        self.game_context.clone()
+    }
+
+    pub fn game_state(&self) -> Arc<Mutex<GameState>> {
+        self.game_state.clone()
+    }
 }
 
 // 分别实现 Hash、PartialEq、Eq的trait，使dyn GameRule可比较哈希值，从而可以插入HashSet
@@ -323,7 +350,7 @@ impl Hash for Game {
             }
         }
         // 哈希 game_rule 指针的地址
-        std::ptr::hash(self.game_rule as *const _, state);
+        Arc::as_ptr(&self.game_rule).hash(state);
     }
 }
 
@@ -353,7 +380,7 @@ impl PartialEq for Game {
         }
         *self_current_players == *other_current_players &&
             // 比较 game_rule 指针的地址，以判断是否是同一个实例
-            std::ptr::eq(self.game_rule as *const _, other.game_rule as *const _)
+            Arc::ptr_eq(&self.game_rule, &other.game_rule)
     }
 }
 

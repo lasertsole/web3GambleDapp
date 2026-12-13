@@ -16,6 +16,18 @@ impl User{
     pub fn new(id: u32, name:String, balance: u32) -> User{
         User{id, name, balance, cur_player_map: HashMap::new(), token_count_map: HashMap::new()}
     }
+
+    pub fn id(&self) -> u32 {
+        self.id
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn balance(&self) -> u32 {
+        self.balance
+    }
 }
 
 impl Hash for User {

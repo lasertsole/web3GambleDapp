@@ -1,0 +1,19 @@
+[features]
+seeds = false
+skip-lint = false
+
+[provider]
+cluster = "Localnet"
+wallet = "~/.config/solana/id.json"
+
+[programs.localnet]
+gamble_escrow = "EscRow11111111111111111111111111111111111111"
+
+[programs.devnet]
+gamble_escrow = "EscRow11111111111111111111111111111111111111"
+
+[registry]
+url = "https://api.apr.dev"
+
+[scripts]
+test = "yarn run mocha -t 1000000 tests/"

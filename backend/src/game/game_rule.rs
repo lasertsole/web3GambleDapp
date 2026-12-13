@@ -9,25 +9,40 @@ use crate::game::player::Player;
 use crate::timer::timer::CBTimesMethod;
 
 
-pub type CompareCB = Arc<dyn Fn(
-    &Vec<&dyn GameItem>,
-    &Vec<&dyn GameItem>,
-    Arc<HashMap<String, Arc<dyn Any + Send + Sync>>>
-) -> bool>;
+pub type CompareCB = Arc<
+    dyn Fn(
+            &Vec<&dyn GameItem>,
+            &Vec<&dyn GameItem>,
+            Arc<HashMap<String, Arc<dyn Any + Send + Sync>>>,
+        ) -> bool
+        + Send
+        + Sync,
+>;
 
-pub type GameCB = Arc<dyn Fn(
-    Arc<Mutex<Vec<Arc<Player>>>>,
-    Arc<Mutex<Vec<Arc<dyn GameItem>>>>,
-    Arc<Mutex<HashMap<String, Arc<dyn Any + Send + Sync>>>>
-) -> ()>;
+pub type GameCB = Arc<
+    dyn Fn(
+            Arc<Mutex<Vec<Arc<Player>>>>,
+            Arc<Mutex<Vec<Arc<dyn GameItem>>>>,
+            Arc<Mutex<HashMap<String, Arc<dyn Any + Send + Sync>>>>,
+        ) -> ()
+        + Send
+        + Sync,
+>;
 
-pub type PlayersCB = Arc<dyn Fn(
-    Arc<Mutex<Vec<Arc<Player>>>>,
-    Arc<Mutex<Vec<Arc<Player>>>>,
-    Arc<Mutex<Vec<Arc<dyn GameItem>>>>, Arc<Mutex<GameState>>, Arc<Mutex<HashMap<String, Arc<dyn Any + Send + Sync>>>>
-)->()>;
+pub type PlayersCB = Arc<
+    dyn Fn(
+            Arc<Mutex<Vec<Arc<Player>>>>,
+            Arc<Mutex<Vec<Arc<Player>>>>,
+            Arc<Mutex<Vec<Arc<dyn GameItem>>>>,
+            Arc<Mutex<GameState>>,
+            Arc<Mutex<HashMap<String, Arc<dyn Any + Send + Sync>>>>,
+        ) -> ()
+        + Send
+        + Sync,
+>;
 
 /// 游戏规则错误类型
+#[derive(Debug)]
 pub enum GameRuleError {
     TimerConfigMismatch,
 }

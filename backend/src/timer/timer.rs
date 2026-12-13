@@ -10,18 +10,26 @@ pub enum CBTimesMethod{
     Fixed(u8)
 }
 
-pub struct Timer<T : Any> {
+pub struct Timer<T: Any + Send + Sync> {
     now: SystemTime,
     is_running: bool,
     cb_last_step_time: SystemTime,
     cb_duration: Option<Duration>,
     cb_params: Option<Arc<T>>,
-    cb: Box<dyn FnMut(Option<Arc<T>>)->()>,
+    cb: Box<dyn FnMut(Option<Arc<T>>) -> () + Send + Sync>,
     cb_times_method: CBTimesMethod,
 }
 
-impl<T> Timer<T> where T : Any {
-    pub fn new(cb_duration:Option<Duration>, cb_params: Option<Arc<T>>, cb: Box<dyn FnMut(Option<Arc<T>>)->()>, cb_times_method: CBTimesMethod)-> Self {
+impl<T> Timer<T>
+where
+    T: Any + Send + Sync,
+{
+    pub fn new(
+        cb_duration: Option<Duration>,
+        cb_params: Option<Arc<T>>,
+        cb: Box<dyn FnMut(Option<Arc<T>>) -> () + Send + Sync>,
+        cb_times_method: CBTimesMethod,
+    ) -> Self {
         // SystemTime 实现了 Copy, Timer 的 cb_last_time 和 now是两个独立的副本
         let now:SystemTime = SystemTime::now();
         Timer{now, is_running: false, cb_last_step_time: now, cb_duration, cb_params, cb, cb_times_method}
@@ -90,7 +98,10 @@ impl<T> Timer<T> where T : Any {
 }
 
 // 手动实现 Debug trait
-impl<T> fmt::Debug for Timer<T> where T : Any + fmt::Debug {
+impl<T> fmt::Debug for Timer<T>
+where
+    T: Any + fmt::Debug + Send + Sync,
+{
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Timer")
             .field("now", &self.now)

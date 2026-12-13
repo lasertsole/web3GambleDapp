@@ -4,7 +4,7 @@ use std::fmt::Debug;
 use crate::game::game_item::GameItem;
 
 // 扑克花色
-#[derive(Debug, Clone, Copy)] // 添加 derive 宏以方便复制和调试
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] // 添加 derive 宏以方便复制和调试
 pub enum Suit {
     Spades,
     Hearts,
@@ -18,7 +18,7 @@ impl Suit {
 }
 
 // 扑克点数
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Rank {
     Ace,   // A
     Two,   // 2
@@ -44,13 +44,17 @@ impl Rank {
 }
 
 // 扑克卡对象
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Card{
     pub suit: Suit,
     pub rank: Rank,
 }
 
-impl GameItem for Card{}
+impl GameItem for Card {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
 
 impl Card{
     pub fn new(suit: Suit, rank: Rank) -> Self {

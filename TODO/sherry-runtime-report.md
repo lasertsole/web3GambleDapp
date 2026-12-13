@@ -323,3 +323,37 @@ Doc-tests gambling             ... test result: ok. 0 passed; 0 failed
    确认工具链安装在 `~/.cargo/bin` 后加 `export PATH` 重跑即成功。属 shell 环境影响，非 cargo 安装问题，未安装任何新依赖。
 2. **HITL**：本次直连执行未弹出需要人工确认的提示；同一计划此前的 WS 下发回合触发过 2 次 HITL，均已自动批准（见上一节），执行未中断。
 3. 未出现卡死、无限重试或 Sherry 本体崩溃；此前提到的 `_manager` 未定义、HITL 字段命名不一致仍属宿主后端已知问题，未影响本次执行。
+
+### 下发方最终核验（会话执行收尾，2026-12-13）
+
+独立 Sherry Agent 的 WS 下发后台任务已正常结束：
+
+- 下发命令退出码 `0`，耗时约 2 分 59 秒。
+- stdout 结尾：`[dispatch] 已自动批准 HITL #14`、`[dispatch] 结束 type=done`。
+- `TODO/sherry-dispatch-log.jsonl` 终态事件为：
+  ```text
+  1 connect / 1 send_task / 8287 frame / 14 hitl_approve / 1 terminal(type=done)
+  ```
+  其中 `terminal.frame`：`event=done`、`session_id=w3g-phase6-800c945c`、
+  `turn_id=6bc7352ab73e4429bd7b3b1458e52ab9`；无 `error`/`stopped` 帧。
+- `done` 帧里 `model_name` 与 token 统计为空字符串/0，这是 Sherry 终态帧的观测现象；
+  过程帧中已有模型流式输出，不影响执行结果。
+
+仓库侧核验：
+
+- HEAD = `bb53285afde41738fee283c6573c1b444f290277`
+  `test: cover split pot, game state guards, and player cap finding (phase 6)`
+  （Author/Committer 均为 `sherry <sherry@local>`，提交时间 2026-12-13 22:57:28 +0800）。
+- 提交内容：
+  ```text
+  TODO/phase-6-test-hardening.md   | 61 +++
+  TODO/sherry-runtime-report.md    | 325 +++
+  backend/tests/game_state.rs      | 100 +++（新建）
+  backend/tests/texas_holdem.rs    | 325 +++
+  ```
+- 下发方独立复跑 `cargo test --manifest-path backend/Cargo.toml` 全绿：
+  api 2 + compare_high 2 + game_state 4 + texas_holdem 8 = **16 passed / 0 failed**，
+  仅保留 `timer.rs` 既存 `unused_parens` warnings。
+- 工作树中 `TODO/sherry_dispatch.py`、`TODO/sherry-dispatch-log.jsonl` 为我方下发脚本与日志，
+  `backend/tests/api.rs`、`backend/tests/compare_high.rs` 为此前阶段我方直接推进时生成；
+  Sherry 本次提交只包含 4 个指定文件，没有夹带其他改动。
