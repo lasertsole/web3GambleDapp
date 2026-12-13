@@ -1,22 +1,22 @@
-use std::fmt::Debug;
 use crate::game::game_item::GameItem;
-use std::collections::HashSet;
-use std::hash::Hash;
+use crate::game::game_rule::{GameCB, GameRule, PlayersCB};
+use crate::game::player::Player;
+use crate::timer::timer::Timer;
 use std::any::Any;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::fmt;
+use std::fmt::Debug;
+use std::hash::Hash;
 use std::sync::{Arc, Mutex, MutexGuard};
-use crate::game::player::Player;
-use crate::game::game_rule::{GameCB, GameRule, PlayersCB};
-use crate::timer::timer::Timer;
 
 ///游戏状态
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
-pub enum GameState{
+pub enum GameState {
     NotStarted,
     InProgress,
     Paused,
-    Finished
+    Finished,
 }
 
 /// 玩家主动动作；Phase 3 的 HTTP handler 会驱动它。
@@ -33,7 +33,7 @@ impl fmt::Display for GameState {
             GameState::NotStarted => write!(f, "NotStarted"),
             GameState::InProgress => write!(f, "InProgress"),
             GameState::Paused => write!(f, "Paused"),
-            GameState::Finished=>write!(f, "Finished"),
+            GameState::Finished => write!(f, "Finished"),
         }
     }
 }
@@ -48,25 +48,25 @@ struct Tuple(
     pub PlayersCB,
 );
 
-impl fmt::Debug for Tuple{
+impl fmt::Debug for Tuple {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Tuple")
-        .field("0", &self.0)
-        .field("1", &self.1)
-        .field("2", &self.2)
-        .field("3", &self.3)
-        .field("4", &self.3)
-        .field("5", &"Arc[Fn]")
-        .field("6", &"Arc[Fn]")
-        .finish() // 结束构建并返回 Result
+            .field("0", &self.0)
+            .field("1", &self.1)
+            .field("2", &self.2)
+            .field("3", &self.3)
+            .field("4", &self.3)
+            .field("5", &"Arc[Fn]")
+            .field("6", &"Arc[Fn]")
+            .finish() // 结束构建并返回 Result
     }
 }
 
 /// 游戏对局
 #[derive(Debug)]
 pub struct Game {
-    current_players : Arc<Mutex<Vec<Arc<Player>>>>,
-    current_action_players : Arc<Mutex<Vec<Arc<Player>>>>,
+    current_players: Arc<Mutex<Vec<Arc<Player>>>>,
+    current_action_players: Arc<Mutex<Vec<Arc<Player>>>>,
     game_item: Arc<Mutex<Vec<Arc<dyn GameItem>>>>,
     game_rule: Arc<GameRule>,
     game_state: Arc<Mutex<GameState>>,
@@ -76,91 +76,85 @@ pub struct Game {
 }
 
 impl Game {
-    pub fn new(
-        game_item: Arc<Mutex<Vec<Arc<dyn GameItem>>>>,
-        game_rule: Arc<GameRule>,
-    ) -> Self {
+    pub fn new(game_item: Arc<Mutex<Vec<Arc<dyn GameItem>>>>, game_rule: Arc<GameRule>) -> Self {
         Game {
-            current_players:Arc::new(Mutex::new(Vec::new())),
-            current_action_players:Arc::new(Mutex::new(Vec::new())),
+            current_players: Arc::new(Mutex::new(Vec::new())),
+            current_action_players: Arc::new(Mutex::new(Vec::new())),
             game_item,
             game_rule,
             game_state: Arc::new(Mutex::new(GameState::NotStarted)),
-            game_context:Arc::new(Mutex::new(HashMap::new())),
+            game_context: Arc::new(Mutex::new(HashMap::new())),
             game_timer_for_whole: Mutex::new(None),
             game_timer_for_players: Mutex::new(None),
         }
     }
 
     fn init(&mut self) {
-        let tuple:Arc<Tuple> = Arc::new(
-            Tuple(
-                self.current_players.clone(),
-                self.current_players.clone(),
-                self.game_item.clone(),
-                self.game_state.clone(),
-                self.game_context.clone(),
-                self.game_rule.game_timeout.clone(),
-                self.game_rule.players_timeout.clone()
-            )
-        );
+        let tuple: Arc<Tuple> = Arc::new(Tuple(
+            self.current_players.clone(),
+            self.current_players.clone(),
+            self.game_item.clone(),
+            self.game_state.clone(),
+            self.game_context.clone(),
+            self.game_rule.game_timeout.clone(),
+            self.game_rule.players_timeout.clone(),
+        ));
         let tuple_clone = tuple.clone();
 
-        if let Some(cb_times_method) = self.game_rule.game_timer_times_method{
-            let game_timeout:Box<dyn FnMut(Option<Arc<Tuple>>) -> () + Send + Sync>
-                = Box::new(|option_tuple: Option<Arc<Tuple>>| {
-                if let Some(tuple) = option_tuple {
-                    let players_clone = tuple.0.clone();
-                    let game_items_clone = tuple.2.clone();
-                    let context_clone = tuple.4.clone();
-                    let game_timeout = tuple.5.clone();
-                    (game_timeout)(players_clone, game_items_clone, context_clone)
-                }
-            });
+        if let Some(cb_times_method) = self.game_rule.game_timer_times_method {
+            let game_timeout: Box<dyn FnMut(Option<Arc<Tuple>>) -> () + Send + Sync> =
+                Box::new(|option_tuple: Option<Arc<Tuple>>| {
+                    if let Some(tuple) = option_tuple {
+                        let players_clone = tuple.0.clone();
+                        let game_items_clone = tuple.2.clone();
+                        let context_clone = tuple.4.clone();
+                        let game_timeout = tuple.5.clone();
+                        (game_timeout)(players_clone, game_items_clone, context_clone)
+                    }
+                });
 
-            self.set_game_timer_for_whole(Mutex::new(
-                Some(Timer::<Tuple>::new(
-                    self.game_rule.game_timer_duration,
-                    Some(tuple),
-                    game_timeout,
-                    cb_times_method,
-                ))
-            ));
+            self.set_game_timer_for_whole(Mutex::new(Some(Timer::<Tuple>::new(
+                self.game_rule.game_timer_duration,
+                Some(tuple),
+                game_timeout,
+                cb_times_method,
+            ))));
         }
 
-        if let Some(cb_times_method) = self.game_rule.players_timer_times_method{
+        if let Some(cb_times_method) = self.game_rule.players_timer_times_method {
+            let player_timeout: Box<dyn FnMut(Option<Arc<Tuple>>) -> () + Send + Sync> =
+                Box::new(|option_tuple: Option<Arc<Tuple>>| {
+                    if let Some(tuple) = option_tuple {
+                        let players_clone = tuple.0.clone();
+                        let action_players_clone = tuple.1.clone();
+                        let game_items_clone = tuple.2.clone();
+                        let game_state = tuple.3.clone();
+                        let context_clone = tuple.4.clone();
+                        let player_timeout = tuple.6.clone();
+                        (player_timeout)(
+                            players_clone,
+                            action_players_clone,
+                            game_items_clone,
+                            game_state,
+                            context_clone,
+                        )
+                    }
+                });
 
-            let player_timeout:Box<dyn FnMut(Option<Arc<Tuple>>) -> () + Send + Sync>
-                = Box::new(|option_tuple: Option<Arc<Tuple>>| {
-                if let Some(tuple) = option_tuple {
-                    let players_clone = tuple.0.clone();
-                    let action_players_clone = tuple.1.clone();
-                    let game_items_clone = tuple.2.clone();
-                    let game_state = tuple.3.clone();
-                    let context_clone = tuple.4.clone();
-                    let player_timeout = tuple.6.clone();
-                    (player_timeout)(players_clone, action_players_clone, game_items_clone, game_state, context_clone)
-                }
-            });
-
-            self.set_game_timer_for_players(
-                Mutex::new(
-                    Some(Timer::new(
-                        self.game_rule.game_timer_duration,
-                        Some(tuple_clone),
-                        Box::new(player_timeout),
-                        cb_times_method,
-                    ))
-                )
-            );
+            self.set_game_timer_for_players(Mutex::new(Some(Timer::new(
+                self.game_rule.game_timer_duration,
+                Some(tuple_clone),
+                Box::new(player_timeout),
+                cb_times_method,
+            ))));
         }
     }
 
-    fn set_game_timer_for_whole(&mut self, option_timer:Mutex<Option<Timer<Tuple>>>)->(){
+    fn set_game_timer_for_whole(&mut self, option_timer: Mutex<Option<Timer<Tuple>>>) -> () {
         self.game_timer_for_whole = option_timer;
     }
 
-    fn set_game_timer_for_players(&mut self, option_timer:Mutex<Option<Timer<Tuple>>>)->(){
+    fn set_game_timer_for_players(&mut self, option_timer: Mutex<Option<Timer<Tuple>>>) -> () {
         self.game_timer_for_players = option_timer;
     }
 
@@ -170,10 +164,10 @@ impl Game {
                 if let Some(mut item) = guard.take() {
                     item.set_is_running(is_running);
                 };
-            },
+            }
             Err(poisoned) => {
                 print!("The lock is poisoned! Attempting to unpoison (or recover) the data and resume operations.");
-                if let Some(mut item) = poisoned.into_inner().take(){
+                if let Some(mut item) = poisoned.into_inner().take() {
                     item.set_is_running(is_running);
                 };
             }
@@ -184,67 +178,77 @@ impl Game {
                 if let Some(mut item) = guard.take() {
                     item.set_is_running(is_running);
                 };
-            },
+            }
             Err(poisoned) => {
                 print!("The lock is poisoned! Attempting to unpoison (or recover) the data and resume operations.");
-                if let Some(mut item) = poisoned.into_inner().take(){
+                if let Some(mut item) = poisoned.into_inner().take() {
                     item.set_is_running(is_running);
                 };
             }
         }
     }
 
-    fn  translate_game_state(&self, ori_game_state:GameState, tar_game_state: Option<GameState>) -> () {
-        let error_message:String = "game state isn't ".to_owned() + ori_game_state.to_string().as_str();
+    fn translate_game_state(
+        &self,
+        ori_game_state: GameState,
+        tar_game_state: Option<GameState>,
+    ) -> () {
+        let error_message: String =
+            "game state isn't ".to_owned() + ori_game_state.to_string().as_str();
 
         match self.game_state.lock() {
             Ok(mut guard) => {
                 assert_eq!(*guard, ori_game_state, "{}", error_message);
-                if let Some(tar_game_state) = tar_game_state{
+                if let Some(tar_game_state) = tar_game_state {
                     *guard = tar_game_state;
                 }
-            },
+            }
             Err(poisoned) => {
                 print!("The lock is poisoned! Attempting to unpoison (or recover) the data and resume operations.");
                 let mut guard = poisoned.into_inner();
                 assert_eq!(*guard, ori_game_state, "{}", error_message);
-                if let Some(tar_game_state) = tar_game_state{
+                if let Some(tar_game_state) = tar_game_state {
                     *guard = tar_game_state;
                 }
-            },
+            }
         }
     }
 
     pub fn player_join(&mut self, join_players: Vec<Arc<Player>>) -> () {
-        self.current_players.lock().unwrap().extend(join_players.clone());
-        (self.game_rule.players_join) (
+        self.current_players
+            .lock()
+            .unwrap()
+            .extend(join_players.clone());
+        (self.game_rule.players_join)(
             Arc::new(Mutex::new(join_players)),
             self.current_players.clone(),
             self.game_item.clone(),
             self.game_state.clone(),
-            self.game_context.clone()
+            self.game_context.clone(),
         );
     }
 
-    pub fn player_leave(&mut self, leave_players: Vec<Arc<Player>>) -> (){
+    pub fn player_leave(&mut self, leave_players: Vec<Arc<Player>>) -> () {
         let leave_players_set: HashSet<_> = leave_players.clone().into_iter().collect();
 
         match self.current_players.lock() {
             Ok(mut guard) => {
                 guard.retain(|element| !leave_players_set.contains(element));
-            },
+            }
             Err(poisoned) => {
                 print!("The lock is poisoned! Attempting to unpoison (or recover) the data and resume operations.");
-                poisoned.into_inner().retain(|element| !leave_players_set.contains(element));
+                poisoned
+                    .into_inner()
+                    .retain(|element| !leave_players_set.contains(element));
             }
         }
 
-        (self.game_rule.players_leave) (
+        (self.game_rule.players_leave)(
             Arc::new(Mutex::new(leave_players)),
             self.current_players.clone(),
             self.game_item.clone(),
             self.game_state.clone(),
-            self.game_context.clone()
+            self.game_context.clone(),
         );
     }
 
@@ -262,7 +266,7 @@ impl Game {
 
         self.set_all_timer_is_running(true);
 
-        (self.game_rule.game_start) (
+        (self.game_rule.game_start)(
             self.current_players.clone(),
             self.game_item.clone(),
             self.game_context.clone(),
@@ -274,7 +278,7 @@ impl Game {
 
         self.set_all_timer_is_running(false);
 
-        (self.game_rule.game_pause) (
+        (self.game_rule.game_pause)(
             self.current_players.clone(),
             self.game_item.clone(),
             self.game_context.clone(),
@@ -286,7 +290,7 @@ impl Game {
 
         self.set_all_timer_is_running(true);
 
-        (self.game_rule.game_resume) (
+        (self.game_rule.game_resume)(
             self.current_players.clone(),
             self.game_item.clone(),
             self.game_context.clone(),
@@ -296,7 +300,7 @@ impl Game {
     pub fn game_progress(&mut self) -> () {
         self.translate_game_state(GameState::InProgress, None);
 
-        (self.game_rule.game_progress) (
+        (self.game_rule.game_progress)(
             self.current_players.clone(),
             self.game_item.clone(),
             self.game_context.clone(),
@@ -308,20 +312,20 @@ impl Game {
 
         self.set_all_timer_is_running(false);
 
-        (self.game_rule.game_finish) (
+        (self.game_rule.game_finish)(
             self.current_players.clone(),
             self.game_item.clone(),
-            self.game_context.clone()
+            self.game_context.clone(),
         );
     }
 
     pub fn game_wait_start(&mut self) -> () {
         self.translate_game_state(GameState::Finished, Some(GameState::NotStarted));
 
-        (self.game_rule.game_wait_start) (
+        (self.game_rule.game_wait_start)(
             self.current_players.clone(),
             self.game_item.clone(),
-            self.game_context.clone()
+            self.game_context.clone(),
         );
     }
 

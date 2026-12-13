@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::game::game_item::GameItem;
-use crate::game::game_rule::{CompareCB, GameCB, GameRule, PlayersCB};
 use crate::game::game_items::poker::poker::{get_all_cards, Card, Rank};
+use crate::game::game_rule::{CompareCB, GameCB, GameRule, PlayersCB};
 use crate::game::player::Player;
 
 pub fn rank_value(rank: Rank) -> u8 {

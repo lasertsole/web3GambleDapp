@@ -1,13 +1,37 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EventOut {
-    PlayerJoined { player_id: u32, name: String },
-    PlayerLeft { player_id: u32 },
-    GameStarted { room_id: String },
-    CommunityCard { card: String },
-    ActionRequired { player_id: u32, timeout_secs: u32 },
-    PlayerAction { player_id: u32, action: String, amount: Option<u32>, pot: u32 },
-    GameFinished { winner_id: u32, hand_desc: String, pot: u32 },
-    Error { code: String, msg: String },
+    PlayerJoined {
+        player_id: u32,
+        name: String,
+    },
+    PlayerLeft {
+        player_id: u32,
+    },
+    GameStarted {
+        room_id: String,
+    },
+    CommunityCard {
+        card: String,
+    },
+    ActionRequired {
+        player_id: u32,
+        timeout_secs: u32,
+    },
+    PlayerAction {
+        player_id: u32,
+        action: String,
+        amount: Option<u32>,
+        pot: u32,
+    },
+    GameFinished {
+        winner_id: u32,
+        hand_desc: String,
+        pot: u32,
+    },
+    Error {
+        code: String,
+        msg: String,
+    },
 }
 
 impl EventOut {

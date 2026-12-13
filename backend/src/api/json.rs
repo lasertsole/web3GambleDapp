@@ -76,7 +76,10 @@ mod tests {
 
     impl<'a> Parser<'a> {
         fn new(text: &'a str) -> Self {
-            Parser { s: text.as_bytes(), i: 0 }
+            Parser {
+                s: text.as_bytes(),
+                i: 0,
+            }
         }
 
         fn ws(&mut self) {
@@ -215,7 +218,9 @@ mod tests {
 
     fn assert_valid_json(text: &str) {
         let mut parser = Parser::new(text);
-        parser.value().unwrap_or_else(|_| panic!("不是合法 JSON: {text}"));
+        parser
+            .value()
+            .unwrap_or_else(|_| panic!("不是合法 JSON: {text}"));
         parser.ws();
         assert_eq!(parser.i, text.len(), "JSON 之后存在多余内容: {text}");
     }

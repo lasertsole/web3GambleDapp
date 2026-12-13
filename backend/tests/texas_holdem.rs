@@ -2,10 +2,10 @@ use std::sync::{Arc, Mutex};
 
 use gambling::game::game::Game;
 use gambling::game::game_item::GameItem;
-use gambling::game::game_projects::game_project::GameProject;
-use gambling::game::game_projects::texas_holdem_poker::build_texas_holdem_rule_with_seed;
 use gambling::game::game_items::poker::hand_rank::{evaluate_5, evaluate_7, HandRankCategory};
 use gambling::game::game_items::poker::poker::{Card, Rank, Suit};
+use gambling::game::game_projects::game_project::GameProject;
+use gambling::game::game_projects::texas_holdem_poker::build_texas_holdem_rule_with_seed;
 use gambling::game::player::{Player, PlayerRole};
 use gambling::user::user::User;
 
@@ -48,10 +48,7 @@ fn royal_flush_is_top() {
         card(Suit::Spades, Rank::Queen),
         card(Suit::Spades, Rank::King),
     ];
-    assert_eq!(
-        evaluate_5(&royal).category,
-        HandRankCategory::RoyalFlush
-    );
+    assert_eq!(evaluate_5(&royal).category, HandRankCategory::RoyalFlush);
     assert!(evaluate_5(&royal) > evaluate_5(&straight_flush));
 }
 
@@ -85,10 +82,7 @@ fn best_of_7_finds_straight_flush() {
         card(Suit::Spades, Rank::Five),
         card(Suit::Spades, Rank::Six),
     ];
-    assert_eq!(
-        evaluate_7(&cards).category,
-        HandRankCategory::StraightFlush
-    );
+    assert_eq!(evaluate_7(&cards).category, HandRankCategory::StraightFlush);
 }
 
 #[test]
@@ -188,11 +182,17 @@ fn split_pot_on_tie() {
         let mut hands = hands.lock().unwrap();
         hands.insert(
             Arc::as_ptr(&players[0]) as usize,
-            vec![card(Suit::Clubs, Rank::Two), card(Suit::Diamonds, Rank::Three)],
+            vec![
+                card(Suit::Clubs, Rank::Two),
+                card(Suit::Diamonds, Rank::Three),
+            ],
         );
         hands.insert(
             Arc::as_ptr(&players[1]) as usize,
-            vec![card(Suit::Clubs, Rank::Four), card(Suit::Diamonds, Rank::Five)],
+            vec![
+                card(Suit::Clubs, Rank::Four),
+                card(Suit::Diamonds, Rank::Five),
+            ],
         );
     }
     *community.lock().unwrap() = royal;
@@ -230,7 +230,11 @@ fn split_pot_on_tie() {
     );
     assert_eq!(deltas[0], deltas[1], "平局时两人筹码增量必须相等");
     assert_eq!(deltas[0], 20, "40 的奖池两人平分，每人 +20");
-    assert_eq!(deltas.iter().sum::<i32>(), 40, "筹码增量之和必须等于奖池总额");
+    assert_eq!(
+        deltas.iter().sum::<i32>(),
+        40,
+        "筹码增量之和必须等于奖池总额"
+    );
     assert_eq!(*pot.lock().unwrap(), 0, "分发后奖池必须清空");
 }
 
@@ -262,22 +266,26 @@ fn context_shared_state_downcasts_to_arc_mutex() {
     let ctx = game.game_context();
     let ctx = ctx.lock().unwrap();
 
-    let round = ctx.get("round")
+    let round = ctx
+        .get("round")
         .and_then(|v| v.downcast_ref::<Arc<Mutex<BettingRound>>>())
         .expect("round must downcast to Arc<Mutex<BettingRound>>");
     assert_eq!(*round.lock().unwrap(), BettingRound::PreFlop);
 
-    let pot = ctx.get("pot")
+    let pot = ctx
+        .get("pot")
         .and_then(|v| v.downcast_ref::<Arc<Mutex<u32>>>())
         .expect("pot must downcast to Arc<Mutex<u32>>");
     assert_eq!(*pot.lock().unwrap(), 0);
 
-    let hands = ctx.get("hands")
+    let hands = ctx
+        .get("hands")
         .and_then(|v| v.downcast_ref::<Arc<Mutex<std::collections::HashMap<usize, Vec<Card>>>>>())
         .expect("hands must downcast to Arc<Mutex<HashMap<usize, Vec<Card>>>>>");
     assert_eq!(hands.lock().unwrap().len(), 2);
 
-    let community = ctx.get("community")
+    let community = ctx
+        .get("community")
         .and_then(|v| v.downcast_ref::<Arc<Mutex<Vec<Card>>>>())
         .expect("community must downcast to Arc<Mutex<Vec<Card>>>>");
     assert!(community.lock().unwrap().is_empty());

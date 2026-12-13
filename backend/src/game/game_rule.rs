@@ -1,13 +1,12 @@
-use std::fmt;
-use std::any::Any;
-use std::time::Duration;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-use crate::game::game_item::GameItem;
 use crate::game::game::GameState;
+use crate::game::game_item::GameItem;
 use crate::game::player::Player;
 use crate::timer::timer::CBTimesMethod;
-
+use std::any::Any;
+use std::collections::HashMap;
+use std::fmt;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 pub type CompareCB = Arc<
     dyn Fn(
@@ -135,7 +134,10 @@ impl fmt::Debug for GameRule {
             .field("players_leave", &"Arc[Fn players_leave]")
             .field("players_timeout", &"Arc[Fn players_timeout]")
             .field("players_timer_duration", &self.players_timer_duration)
-            .field("players_timer_times_method", &self.players_timer_times_method)
+            .field(
+                "players_timer_times_method",
+                &self.players_timer_times_method,
+            )
             .finish()
     }
 }

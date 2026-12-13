@@ -1,7 +1,7 @@
 // 引入标准库的 Vec
-use std::vec::Vec;
-use std::fmt::Debug;
 use crate::game::game_item::GameItem;
+use std::fmt::Debug;
+use std::vec::Vec;
 
 // 扑克花色
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] // 添加 derive 宏以方便复制和调试
@@ -9,7 +9,7 @@ pub enum Suit {
     Spades,
     Hearts,
     Clubs,
-    Diamonds
+    Diamonds,
 }
 
 // 为 Suit 提供一个包含所有花色的常量数组
@@ -38,14 +38,25 @@ pub enum Rank {
 // 为 Rank 提供一个包含所有点数的常量数组
 impl Rank {
     pub const ALL_RANKS: [Rank; 13] = [
-        Rank::Ace, Rank::Two, Rank::Three, Rank::Four, Rank::Five, Rank::Six,
-        Rank::Seven, Rank::Eight, Rank::Nine, Rank::Ten, Rank::Jack, Rank::Queen, Rank::King
+        Rank::Ace,
+        Rank::Two,
+        Rank::Three,
+        Rank::Four,
+        Rank::Five,
+        Rank::Six,
+        Rank::Seven,
+        Rank::Eight,
+        Rank::Nine,
+        Rank::Ten,
+        Rank::Jack,
+        Rank::Queen,
+        Rank::King,
     ];
 }
 
 // 扑克卡对象
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Card{
+pub struct Card {
     pub suit: Suit,
     pub rank: Rank,
 }
@@ -56,9 +67,9 @@ impl GameItem for Card {
     }
 }
 
-impl Card{
+impl Card {
     pub fn new(suit: Suit, rank: Rank) -> Self {
-        Card{suit, rank}
+        Card { suit, rank }
     }
 }
 

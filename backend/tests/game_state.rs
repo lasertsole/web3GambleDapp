@@ -10,8 +10,8 @@ use gambling::game::game::Game;
 use gambling::game::game::GameState;
 use gambling::game::game_item::GameItem;
 use gambling::game::game_projects::compare_high::build_compare_high_rule;
-use gambling::game::player::{Player, PlayerRole};
 use gambling::game::game_projects::game_project::GameProject;
+use gambling::game::player::{Player, PlayerRole};
 use gambling::user::user::User;
 
 fn new_game_with_two_players() -> Game {

@@ -12,10 +12,10 @@ pub struct RoomAuthority {
 }
 
 pub fn room_authority_from_env() -> Result<RoomAuthority, String> {
-    let rpc_url = env::var("GAMBLE_RPC_URL")
-        .unwrap_or_else(|_| "https://api.devnet.solana.com".to_string());
-    let program_id = env::var("GAMBLE_PROGRAM_ID")
-        .map_err(|_| "GAMBLE_PROGRAM_ID is not set".to_string())?;
+    let rpc_url =
+        env::var("GAMBLE_RPC_URL").unwrap_or_else(|_| "https://api.devnet.solana.com".to_string());
+    let program_id =
+        env::var("GAMBLE_PROGRAM_ID").map_err(|_| "GAMBLE_PROGRAM_ID is not set".to_string())?;
     let key_source = env::var("GAMBLE_AUTHORITY_KEY_SOURCE")
         .unwrap_or_else(|_| "env:GAMBLE_AUTHORITY_KEY".to_string());
     Ok(RoomAuthority {

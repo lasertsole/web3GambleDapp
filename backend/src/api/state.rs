@@ -54,7 +54,11 @@ impl AppState {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_millis();
-        let id = format!("r-{}-{:x}", stamp, self.next_id.fetch_add(1, Ordering::Relaxed));
+        let id = format!(
+            "r-{}-{:x}",
+            stamp,
+            self.next_id.fetch_add(1, Ordering::Relaxed)
+        );
         let game_items = Arc::new(Mutex::new(Vec::new()));
         let room = Arc::new(Room {
             id: id.clone(),
@@ -279,7 +283,12 @@ fn finish_round(room: &Arc<Room>, pot: u32) {
     );
 }
 
-pub fn player_action(room: &Arc<Room>, player_id: u32, action: &str, amount: Option<u32>) -> Result<(), String> {
+pub fn player_action(
+    room: &Arc<Room>,
+    player_id: u32,
+    action: &str,
+    amount: Option<u32>,
+) -> Result<(), String> {
     // 先校验动作，避免把非法动作也广播出去。
     let action_enum = match action {
         "fold" => crate::game::game::Action::Fold,
@@ -388,10 +397,7 @@ fn broadcast_community(room: &Arc<Room>) {
 
 fn broadcast_winner(room: &Arc<Room>) {
     let players = room.players.lock().unwrap();
-    let winner = players
-        .iter()
-        .max_by_key(|player| player.token())
-        .cloned();
+    let winner = players.iter().max_by_key(|player| player.token()).cloned();
     let pot = room
         .game
         .lock()
@@ -438,18 +444,16 @@ pub fn room_snapshot(room: &Arc<Room>, viewer: Option<u32>) -> String {
                 .map(|player| Arc::as_ptr(player) as usize)?;
             let ctx = room.game.lock().unwrap().game_context();
             let ctx = ctx.lock().unwrap();
-            let hands = ctx.get("hands").and_then(|value| {
-                value.downcast_ref::<Arc<Mutex<HandsMap>>>()
-            })?;
+            let hands = ctx
+                .get("hands")
+                .and_then(|value| value.downcast_ref::<Arc<Mutex<HandsMap>>>())?;
             let hands = hands.lock().unwrap();
-            hands
-                .get(&viewer_ptr)
-                .map(|cards| {
-                    cards
-                        .iter()
-                        .map(|card| format!("{:?}{:?}", card.suit, card.rank))
-                        .collect()
-                })
+            hands.get(&viewer_ptr).map(|cards| {
+                cards
+                    .iter()
+                    .map(|card| format!("{:?}{:?}", card.suit, card.rank))
+                    .collect()
+            })
         })
         .unwrap_or_default();
     let hole_json: Vec<String> = hole.iter().map(|card| json_quote(card)).collect();

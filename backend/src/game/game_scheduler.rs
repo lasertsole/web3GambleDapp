@@ -1,18 +1,21 @@
-use std::collections::HashSet;
 use crate::game::game::Game;
 use crate::user::user::User;
+use std::collections::HashSet;
 
 /// 游戏调度器
 #[derive(Debug)]
 pub struct GamesScheduler {
     game_set: HashSet<Game>,
-    participant_set: HashSet<User>
+    participant_set: HashSet<User>,
 }
 
 impl GamesScheduler {
     //控制为单例模式
     pub(self) fn new(game_set: HashSet<Game>, participant_set: HashSet<User>) -> GamesScheduler {
-        GamesScheduler{game_set, participant_set}
+        GamesScheduler {
+            game_set,
+            participant_set,
+        }
     }
 
     pub fn get_game_set(&self) -> &HashSet<Game> {

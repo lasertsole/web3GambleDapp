@@ -9,7 +9,10 @@ fn full_flow_two_players() {
 
     join_room(&room, 1, "Alice").unwrap();
     join_room(&room, 2, "Bob").unwrap();
-    assert!(join_room(&room, 1, "Alice").is_err(), "duplicate join must fail");
+    assert!(
+        join_room(&room, 1, "Alice").is_err(),
+        "duplicate join must fail"
+    );
 
     start_game(&room).unwrap();
 
@@ -19,8 +22,12 @@ fn full_flow_two_players() {
     assert_eq!(total, 20, "stakes must be conserved");
 
     let events = room.events.lock().unwrap();
-    assert!(events.iter().any(|event| format!("{:?}", event).contains("GameStarted")));
-    assert!(events.iter().any(|event| format!("{:?}", event).contains("GameFinished")));
+    assert!(events
+        .iter()
+        .any(|event| format!("{:?}", event).contains("GameStarted")));
+    assert!(events
+        .iter()
+        .any(|event| format!("{:?}", event).contains("GameFinished")));
 }
 
 #[test]

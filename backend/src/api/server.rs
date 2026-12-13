@@ -37,7 +37,12 @@ fn handle_connection(mut stream: TcpStream, state: Arc<AppState>) {
     let request = match read_request(&mut stream) {
         Ok(request) => request,
         Err(error) => {
-            write_http(&mut stream, 400, "Bad Request", &json_error("bad_request", &error));
+            write_http(
+                &mut stream,
+                400,
+                "Bad Request",
+                &json_error("bad_request", &error),
+            );
             return;
         }
     };
@@ -49,7 +54,12 @@ fn handle_connection(mut stream: TcpStream, state: Arc<AppState>) {
                 return;
             }
         }
-        write_http(&mut stream, 404, "Not Found", &json_error("not_found", "room not found"));
+        write_http(
+            &mut stream,
+            404,
+            "Not Found",
+            &json_error("not_found", "room not found"),
+        );
         return;
     }
 
@@ -111,11 +121,7 @@ fn route(request: &Request, state: &Arc<AppState>) -> (u16, &'static str, String
             let game = string_field(&request.body, "game").unwrap_or_else(|| "compare_high".into());
             let buy_in = u32_field(&request.body, "buy_in").unwrap_or(10);
             match state.create_room(&game, buy_in) {
-                Ok(room) => (
-                    200,
-                    "OK",
-                    json_ok(&format!("\"room_id\":\"{}\"", room.id)),
-                ),
+                Ok(room) => (200, "OK", json_ok(&format!("\"room_id\":\"{}\"", room.id))),
                 Err(error) => (400, "Bad Request", json_error("bad_game", &error)),
             }
         }
@@ -138,7 +144,8 @@ fn route(request: &Request, state: &Arc<AppState>) -> (u16, &'static str, String
                 None => (404, "Not Found", json_error("not_found", "room not found")),
                 Some(room) => {
                     let player_id = u32_field(&request.body, "player_id").unwrap_or(0);
-                    let name = string_field(&request.body, "name").unwrap_or_else(|| "Player".into());
+                    let name =
+                        string_field(&request.body, "name").unwrap_or_else(|| "Player".into());
                     match join_room(&room, player_id, &name) {
                         Ok(()) => (200, "OK", json_ok("")),
                         Err(error) => (400, "Bad Request", json_error("join_failed", &error)),
@@ -162,7 +169,8 @@ fn route(request: &Request, state: &Arc<AppState>) -> (u16, &'static str, String
                 None => (404, "Not Found", json_error("not_found", "room not found")),
                 Some(room) => {
                     let player_id = u32_field(&request.body, "player_id").unwrap_or(0);
-                    let action = string_field(&request.body, "action").unwrap_or_else(|| "call".into());
+                    let action =
+                        string_field(&request.body, "action").unwrap_or_else(|| "call".into());
                     let amount = u32_field(&request.body, "amount");
                     match player_action(&room, player_id, &action, amount) {
                         Ok(()) => (200, "OK", json_ok("")),
@@ -203,7 +211,12 @@ fn handle_websocket(stream: TcpStream, request: Request, room: Arc<crate::api::s
         Some(key) => key.clone(),
         None => {
             let mut stream = stream;
-            write_http(&mut stream, 400, "Bad Request", &json_error("ws", "missing Sec-WebSocket-Key"));
+            write_http(
+                &mut stream,
+                400,
+                "Bad Request",
+                &json_error("ws", "missing Sec-WebSocket-Key"),
+            );
             return;
         }
     };

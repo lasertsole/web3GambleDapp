@@ -1,13 +1,13 @@
 use std::any::Any;
-use std::time::{Duration, SystemTime};
 use std::fmt;
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 #[derive(Debug, Clone, Copy)]
-pub enum CBTimesMethod{
+pub enum CBTimesMethod {
     ONCE,
     Multi,
-    Fixed(u8)
+    Fixed(u8),
 }
 
 pub struct Timer<T: Any + Send + Sync> {
@@ -31,19 +31,29 @@ where
         cb_times_method: CBTimesMethod,
     ) -> Self {
         // SystemTime 实现了 Copy, Timer 的 cb_last_time 和 now是两个独立的副本
-        let now:SystemTime = SystemTime::now();
-        Timer{now, is_running: false, cb_last_step_time: now, cb_duration, cb_params, cb, cb_times_method}
+        let now: SystemTime = SystemTime::now();
+        Timer {
+            now,
+            is_running: false,
+            cb_last_step_time: now,
+            cb_duration,
+            cb_params,
+            cb,
+            cb_times_method,
+        }
     }
 
     // 区块链上无法设置 定时触发器，需要用户请求触发 或 时间预言机触发
-    pub fn update_timer(&mut self) ->() {
-        if !self.is_running {return;}
+    pub fn update_timer(&mut self) -> () {
+        if !self.is_running {
+            return;
+        }
 
         if let Some(cb_duration) = self.cb_duration {
-            let now:SystemTime = SystemTime::now();
-            let duration:Duration;
+            let now: SystemTime = SystemTime::now();
+            let duration: Duration;
 
-            match now.duration_since(self.now){
+            match now.duration_since(self.now) {
                 Ok(res) => {
                     duration = res;
                 }
@@ -54,22 +64,26 @@ where
             }
 
             // 理应触发次数
-            let cb_times:u8= (duration.as_secs() / cb_duration.as_secs()) as u8;
+            let cb_times: u8 = (duration.as_secs() / cb_duration.as_secs()) as u8;
 
-            if(duration > cb_duration){
+            if (duration > cb_duration) {
                 //如果cb_times_method为ONCE，则只触发一次，否则触发 cb_times 次
-                match self.cb_times_method{
+                match self.cb_times_method {
                     CBTimesMethod::ONCE => {
                         (self.cb)(self.cb_params.clone());
                     }
-                    CBTimesMethod::Fixed(fixed_times)=>{
-                        let actual_times = if(fixed_times>cb_times){cb_times}else{cb_times};
-                        for _ in 0..actual_times{
+                    CBTimesMethod::Fixed(fixed_times) => {
+                        let actual_times = if (fixed_times > cb_times) {
+                            cb_times
+                        } else {
+                            cb_times
+                        };
+                        for _ in 0..actual_times {
                             (self.cb)(self.cb_params.clone());
                         }
                     }
-                    _=>{
-                        for _ in 0..cb_times{
+                    _ => {
+                        for _ in 0..cb_times {
                             (self.cb)(self.cb_params.clone());
                         }
                     }
@@ -88,7 +102,7 @@ where
         self.now
     }
 
-    pub fn get_is_running(&self) -> bool{
+    pub fn get_is_running(&self) -> bool {
         self.is_running
     }
 
@@ -113,4 +127,3 @@ where
             .finish()
     }
 }
-

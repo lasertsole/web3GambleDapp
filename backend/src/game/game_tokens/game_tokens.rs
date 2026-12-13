@@ -8,6 +8,9 @@ pub struct GameTokens {
 
 impl GameTokens {
     pub fn new(target_game: GameProject, price_from_balance: u8) -> Self {
-        GameTokens { target_game, price_from_balance }
+        GameTokens {
+            target_game,
+            price_from_balance,
+        }
     }
 }
