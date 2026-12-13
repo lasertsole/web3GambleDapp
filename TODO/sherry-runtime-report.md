@@ -537,3 +537,12 @@ seats: ["H | Hannah | 筹码 25 | 赢家", "S | Sherry | 我 | 筹码 10"]
 - 街推进按「每次行动前进一条街」简化，未实现完整的多人下注轮与盲注。
 - `GameFinished.hand_desc` 固定为「最佳牌型」，尚未把 `HandEvaluation` 的中文牌型暴露出来。
 - 这些属于玩法深度，不影响本计划的验收：能看到自己手牌、公共牌、fold/call/raise 并能完整打完一局。
+
+### 下发方收尾核验（2026-12-14）
+
+- 独立复跑后端 `cargo test --manifest-path backend/Cargo.toml`：全绿（api 4 + json 4 + compare_high 2 + game_state 4 + texas_holdem 8 = 22 passed）。
+- 独立复跑前端 `vite build`：39 模块转换成功（css 8.59 kB / js 157.18 kB）。
+- 浏览器实测截图由 Sherry 存于 `TODO/frontend-shots/`（12 张，含建房间、发牌、跟注、摊牌、双人、再来一局）；下发方查看 `04-table-dealt.png` 与 `11-showdown.png`，确认手牌/公共牌/座位/行动按钮/胜负横幅齐全，牌桌真正可用。
+- 全帧下发日志约 5.9 MB，留在 `/tmp/sherry-dispatch-frontend-log.jsonl`（体积过大未入库）；终态 `done`，49 次 HITL 自动批准，无 error/stopped。
+- CI/文档同步：前端包管理器由 pnpm 改为 npm（仓库实际是 `package-lock.json`，CI 原 `--frozen-lockfile` 无 pnpm lock 会失败）；`frontend/.gitignore` 增 `/dist`。
+- 服务：后端 :3000（运行修复后二进制）、前端 :5173 由下发方保持运行，可直接打开查看。

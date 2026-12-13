@@ -8,7 +8,7 @@
 # 后端
 cargo run --manifest-path backend/Cargo.toml        # 0.0.0.0:3000
 # 前端（另开终端）
-cd frontend && pnpm dev                              # 127.0.0.1:5173，代理 /rooms → :3000
+cd frontend && npm run dev                              # 127.0.0.1:5173，代理 /rooms → :3000
 ```
 
 打开 `http://localhost:5173`，创建房间、复制房间 ID、第二个浏览器窗口加入，即可看到 WS 事件驱动的对局过程。
@@ -40,7 +40,7 @@ docker run -p 3000:3000 -e GAMBLE_ADDR=0.0.0.0:3000 web3gamble-backend
 ## 前端静态产物
 
 ```bash
-cd frontend && pnpm build     # 输出 frontend/dist/
+cd frontend && npm run build     # 输出 frontend/dist/
 ```
 
 可部署到任意静态托管（Vercel / Cloudflare Pages / nginx），需配置环境变量：

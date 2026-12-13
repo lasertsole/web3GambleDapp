@@ -29,9 +29,9 @@ GAMBLE_ADDR=127.0.0.1:8080 cargo run --manifest-path backend/Cargo.toml
 
 ```bash
 cd frontend
-pnpm install
-pnpm dev        # http://localhost:5173，/rooms 与 /ws 代理到 127.0.0.1:3000
-pnpm build
+npm install
+npm run dev     # http://localhost:5173，/rooms 与 /ws 代理到 127.0.0.1:3000
+npm run build
 ```
 
 ### 链上（仅 devnet）
