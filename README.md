@@ -67,7 +67,7 @@ anchor build    # 需要 solana / anchor CLI
 
 ## 维护者
 
-本项目由 Sherry 开发并维护，见 [sherry_agent](https://github.com/lasertsole/sherry_agent)。
+本项目由 **Sherry 开发完成**（桌面 Agent），从对局引擎、网络 API、链上骨架到网页客户端与测试记录均为其工作成果。见 [sherry_agent](https://github.com/lasertsole/sherry_agent)。
 
 ## 免责声明
 
