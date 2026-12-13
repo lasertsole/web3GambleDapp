@@ -248,6 +248,15 @@ impl Game {
         );
     }
 
+    /// 重开一局：清空上一局的玩家引用、行动队列与上下文，把状态放回 NotStarted。
+    /// 没有这个方法时，对已结束的房间再次 start 会触发 `game state isn't NotStarted` 断言。
+    pub fn reset_for_new_round(&mut self) {
+        *self.game_state.lock().unwrap() = GameState::NotStarted;
+        self.current_players.lock().unwrap().clear();
+        self.current_action_players.lock().unwrap().clear();
+        self.game_context.lock().unwrap().clear();
+    }
+
     pub fn game_start(&mut self) -> () {
         self.translate_game_state(GameState::NotStarted, Some(GameState::InProgress));
 

@@ -5,7 +5,7 @@ pub enum EventOut {
     GameStarted { room_id: String },
     CommunityCard { card: String },
     ActionRequired { player_id: u32, timeout_secs: u32 },
-    PlayerAction { player_id: u32, action: String, amount: Option<u32> },
+    PlayerAction { player_id: u32, action: String, amount: Option<u32>, pot: u32 },
     GameFinished { winner_id: u32, hand_desc: String, pot: u32 },
     Error { code: String, msg: String },
 }
@@ -40,16 +40,18 @@ impl EventOut {
                 player_id,
                 action,
                 amount,
+                pot,
             } => {
                 let amount = match amount {
                     Some(value) => value.to_string(),
                     None => "null".to_string(),
                 };
                 format!(
-                    "{{\"type\":\"PlayerAction\",\"player_id\":{},\"action\":{},\"amount\":{}}}",
+                    "{{\"type\":\"PlayerAction\",\"player_id\":{},\"action\":{},\"amount\":{},\"pot\":{}}}",
                     player_id,
                     json_quote(action),
-                    amount
+                    amount,
+                    pot
                 )
             }
             EventOut::GameFinished {

@@ -1,3 +1,5 @@
+import type { RoomSnapshot } from '../types';
+
 const BASE = '/rooms';
 
 export interface CreateRoomResponse {
@@ -31,6 +33,11 @@ export function playerAction(roomId: string, playerId: number, action: string, a
   return post(`${BASE}/${roomId}/action`, { player_id: playerId, action, amount });
 }
 
-export function getRoom(roomId: string) {
-  return fetch(`${BASE}/${roomId}`).then(response => response.json());
+/**
+ * 拉取房间快照。带上 playerId 时，后端只返回该玩家自己的两张底牌
+ * （`?player_id=` 由后端按 viewer 过滤，不会泄露对手手牌）。
+ */
+export function getRoom(roomId: string, playerId?: number): Promise<RoomSnapshot> {
+  const suffix = playerId === undefined ? '' : `?player_id=${playerId}`;
+  return fetch(`${BASE}/${roomId}${suffix}`).then(response => response.json());
 }

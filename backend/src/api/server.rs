@@ -120,9 +120,15 @@ fn route(request: &Request, state: &Arc<AppState>) -> (u16, &'static str, String
             }
         }
         ("GET", path) if path.starts_with("/rooms/") => {
-            let room_id = path.trim_start_matches("/rooms/");
+            let (path_only, query) = path.split_once('?').unwrap_or((path, ""));
+            let room_id = path_only.trim_start_matches("/rooms/");
+            // 可选 ?player_id=N：只返回该玩家自己的手牌，不泄露对手底牌。
+            let viewer = query
+                .split('&')
+                .find_map(|pair| pair.strip_prefix("player_id="))
+                .and_then(|value| value.parse::<u32>().ok());
             match state.get_room(room_id) {
-                Some(room) => (200, "OK", room_snapshot(&room)),
+                Some(room) => (200, "OK", room_snapshot(&room, viewer)),
                 None => (404, "Not Found", json_error("not_found", "room not found")),
             }
         }

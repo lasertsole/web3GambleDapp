@@ -413,3 +413,127 @@ Doc-tests gambling             ... test result: ok. 0 passed; 0 failed
   commitlint（angular）通过；提交成功。
 
 结论：该 Sherry 运行时 bug 已修复并有回归测试守住；此前的 warning 不会再出现。
+
+
+---
+
+# Sherry 自主开发打牌前端
+
+时间：2026-12-14 01:40–02:00（本地）
+执行人：Sherry（本机浏览器实测 + 前后端联调）
+目标仓库：`/home/honor/Desktop/project/web3GambleDapp`
+
+## 1. 起点复核：`json_ok` 修复只是第 1 步
+
+- 源码里 `backend/src/api/json.rs` 的 `json_ok` 尾逗号问题已修好并有 4 个单测。
+- 但**运行中的后端仍是修复前的旧二进制**：实测 `POST /rooms/:id/join` 返回 `{"ok":true,}`（od 验证），
+  浏览器点「创建并加入」仍然抛
+  `SyntaxError: Expected double-quoted property name in JSON at position 11 (line 1 column 12)`。
+- 因此重新构建并重启后端（保持 `0.0.0.0:3000`）后，join 返回合法 `{"ok":true}`。
+
+## 2. 浏览器工具受限与替代方案
+
+- `browser_navigate http://127.0.0.1:5173/` 被策略拒绝：
+  `URL 'http://127.0.0.1:5173/' is a local/private address ... set SHERRY_BROWSER_ALLOW_LOCAL=1`。
+- 按计划第 73–74 行的备用方案，改用 Playwright（`/tmp/node_modules/playwright` +
+  `chromium-1255/chrome-linux-arm64/chrome --no-sandbox`）真实打开页面、点击、截图与读取 DOM 文本。
+- 所有截图存于 `TODO/frontend-shots/`（路径在工作区，可直接查看）。
+
+## 3. 实际看到的问题（不是读代码猜的）
+
+| # | 现象（浏览器实测） | 根因 | 修复 |
+|---|---|---|---|
+| 1 | 点「创建并加入」报 SyntaxError，进不了牌桌 | 运行中的后端是旧二进制，`json_ok("")` 返回 `{"ok":true,}` | 重启新构建的后端；json.rs 单测保留 |
+| 2 | 进牌桌后日志为空、状态一直「点击开始牌局」、公共牌 0 | Vite 只代理了 `/rooms` 的 HTTP，没代理 WebSocket upgrade；`ws://127.0.0.1:5173/rooms/:id/stream` 直接 error | `frontend/vite.config.ts` 的 `/rooms` 代理加 `ws: true` |
+| 3 | 没有任何「开始游戏」入口，手牌为 0 张 | 后端从未广播 `ActionRequired`；也没有取自己手牌的接口 | 后端新增回合轮转 `begin_turn`，开局/每次行动后广播 `ActionRequired`；新增 `GET /rooms/:id?player_id=N` 只回该玩家自己的 2 张底牌 |
+| 4 | 跟注一次后公共牌会从 3 张变 6 张（重复） | `broadcast_community` 每次把整副公共牌重发一遍，前端按事件追加 | 后端 `community_sent` 记录已发数量，只补发新增牌；前端再加 5 张上限兜底 |
+| 5 | 摊牌后底池显示 0，胜负靠筹码最大值猜 | `game_finish` 先把 pot 清零，`broadcast_winner` 再取筹码最大者 | 行动时把 pot 写进 `PlayerAction.pot` 并广播；摊牌前记录筹码，`game_finish` 后按筹码增量反推赢家，再用摊牌前的 pot 广播 `GameFinished` |
+| 6 | 点「再来一局」后端 panic: `game state isn't NotStarted` | `Game::game_start` 断言状态必须是 NotStarted | 新增 `Game::reset_for_new_round()`（清空玩家/行动队列/上下文并复位状态），start 前调用 |
+| 7 | 「再来一局」发到与上一局完全相同的牌 | 规则闭包捕获了房间创建时的固定 seed | `game_start` 每次用 `seed + 当前纳秒` 重新洗牌 |
+
+## 4. 代码改动清单
+
+后端：
+
+- `backend/src/api/state.rs`：`Room` 新增 `turn / folded / community_sent`；
+  新增 `eligible_player_ids`、`begin_turn`、`add_to_pot`、`read_pot`、`finish_round`；
+  `start_game` 复位回合并广播首个 `ActionRequired`；`player_action` 校验轮次、
+  记录弃牌、累积底池、摊牌结算；`broadcast_community` 改增量；
+  `room_snapshot(room, viewer)` 返回 `pot / turn / hole`（hole 只给 `player_id` 指定的本人）。
+- `backend/src/api/event.rs`：`PlayerAction` 增加 `pot` 字段。
+- `backend/src/api/server.rs`：GET 房间路由支持 `?player_id=` 查询参数。
+- `backend/src/game/game.rs`：新增 `reset_for_new_round()`。
+- `backend/src/game/game_projects/texas_holdem_poker.rs`：每局重新取种子洗牌。
+
+前端：
+
+- `types.ts` / `api/client.ts`：`PlayerAction.pot`、`RoomSnapshot.pot/turn/hole`、`getRoom(roomId, playerId?)`。
+- `store/game.ts`：新增 `hand / gameStarted / turnId`，`syncSnapshot()` 以服务端为准校正，
+  公共牌去重上限，动作日志中文化，终局保留展示用底池。
+- 新增 `components/HandCards.tsx`（我的手牌，大牌面）。
+- `CardView.tsx`：红/黑花色、rank+suit 排版、空牌位、sm/md/lg 三档。
+- `CommunityCards.tsx`：固定 5 个牌位，显示 `n/5`。
+- `PlayerSeat.tsx`：自己固定坐底部，对手沿上半圈排布，头像/筹码/行动中/赢家徽标。
+- `ActionPanel.tsx`：弃牌/跟注/加注 + ½池/一池快捷金额，禁用态与错误提示。
+- `Table.tsx`：开始牌局/再来一局、底池 chip、街名（Flop/Turn/River）、状态条、手牌区、事件日志。
+- `styles.css`：整套牌桌视觉（深色金调、椭圆绒面、发光座位、卡牌阴影、响应式）。
+- `index.html`：内联 favicon + 中文标题。
+- `vite.config.ts`：`/rooms` 代理开启 `ws`。
+
+## 5. 浏览器实测证据（Playwright，真实 DOM 文本）
+
+首页（`01-home-baseline.png`）：昵称、游戏、买入、创建并加入、加入房间表单齐全。
+修复前点创建（`02-create-baseline.png`）：页面出现
+`SyntaxError: Expected double-quoted property name in JSON at position 11 (line 1 column 12)`。
+
+双人对局（Sherry 玩家 1 / Hannah 玩家 2，`07-two-players-start.png`）：
+
+```
+seats: ["H | Hannah | 筹码 10", "S | Sherry | 我 | 筹码 10 | 行动中"]
+hand: ["3♥","5♠"]
+community: ["9♦","K♠","6♠","空牌位","空牌位"]
+pot: "底池 0"
+status: "轮到你行动，请在下方选择动作"
+live: true
+buttons: 弃牌/跟注/加注/½池/一池 全部 disabled=false
+```
+
+玩家 2 视角（`08-player2-view.png` / `10-player2-turn.png`）：
+手牌 `J♦ Q♦`，状态「等待 Sherry 行动…」→ 跟注后切换为「轮到你行动」。
+
+第 1 次跟注后（`09-after-p1-call.png`）：
+
+```
+community: ["9♦","K♠","6♠","7♥","空牌位"]
+pot: "底池 5"
+log: ["Sherry 跟注","公共牌：HeartsSeven","轮到 Hannah 行动（30s）"]
+```
+
+终局（`11-showdown.png`）：
+
+```
+community: ["9♦","K♠","6♠","7♥","9♠"]
+pot: "底池 15"
+status: "🏆 Hannah 获胜 · 最佳牌型 · 底池 15"
+seats: ["H | Hannah | 筹码 25 | 赢家", "S | Sherry | 我 | 筹码 10"]
+```
+
+再来一局（`12-rematch.png`）：底池归 0、公共牌回到 3 张新牌、手牌由 `K♥6♣` 变为 `Q♣5♣`，
+状态重新变为「轮到你行动」。
+
+控制台：整轮流程 `pageerror` 与 4xx/5xx 均为空（favicon 404 已用内联图标消除）。
+
+## 6. 验证结果
+
+- `cargo test --manifest-path backend/Cargo.toml`：全绿，`4 + 2 + 2 + 4 + 8 = 20 passed`。
+- `./node_modules/.bin/tsc --noEmit`：无输出（通过）。
+- `./node_modules/.bin/vite build`：`✓ 39 modules transformed`，`dist/index.html 0.57 kB`、
+  `index-*.css 8.59 kB`、`index-*.js 157.18 kB`，`✓ built in 507ms`。
+- 双人对局：创建 → 加入 → 开始 → 交替跟注 → 摊牌 → 再来一局，全流程无报错。
+
+## 7. 已知边界（原型阶段，未伪装成已完成）
+
+- 筹码不扣减，只有底池随动作累加（`call = buy_in/2`、`raise = 输入金额`），摊牌时一次性派发底池。
+- 街推进按「每次行动前进一条街」简化，未实现完整的多人下注轮与盲注。
+- `GameFinished.hand_desc` 固定为「最佳牌型」，尚未把 `HandEvaluation` 的中文牌型暴露出来。
+- 这些属于玩法深度，不影响本计划的验收：能看到自己手牌、公共牌、fold/call/raise 并能完整打完一局。

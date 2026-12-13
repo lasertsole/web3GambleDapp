@@ -1,15 +1,19 @@
 import { useSyncExternalStore } from 'react';
-import type { PlayerView, RoomEvent } from '../types';
+import type { PlayerView, RoomEvent, RoomSnapshot } from '../types';
 
 export interface GameState {
   roomId: string | null;
   game: string;
   players: PlayerView[];
   community: string[];
+  /** 自己的两张底牌，由快照接口按 player_id 单独拉取。 */
+  hand: string[];
   pot: number;
+  gameStarted: boolean;
   winnerId: number | null;
   handDesc: string;
   actionRequiredId: number | null;
+  turnId: number | null;
   timeoutSecs: number;
   log: string[];
   connection: 'offline' | 'connecting' | 'open' | 'closed';
@@ -20,10 +24,13 @@ const initialState: GameState = {
   game: '',
   players: [],
   community: [],
+  hand: [],
   pot: 0,
+  gameStarted: false,
   winnerId: null,
   handDesc: '',
   actionRequiredId: null,
+  turnId: null,
   timeoutSecs: 0,
   log: [],
   connection: 'offline',
@@ -42,6 +49,18 @@ function appendLog(line: string) {
   setState({ log: [...state.log.slice(-99), line] });
 }
 
+const ACTION_LABELS: Record<string, string> = {
+  fold: '弃牌',
+  call: '跟注',
+  raise: '加注',
+  check: '过牌',
+};
+
+function playerName(id: number): string {
+  const player = state.players.find((candidate) => candidate.id === id);
+  return player ? player.name : `玩家 ${id}`;
+}
+
 const store = {
   subscribe(listener: () => void) {
     listeners.add(listener);
@@ -55,13 +74,38 @@ const store = {
     listeners.forEach((listener) => listener());
   },
   setRoom(roomId: string, game: string, players: PlayerView[] = []) {
-    setState({ roomId, game, players, community: [], pot: 0, winnerId: null, handDesc: '', log: [] });
+    setState({
+      roomId,
+      game,
+      players,
+      community: [],
+      hand: [],
+      pot: 0,
+      gameStarted: false,
+      winnerId: null,
+      handDesc: '',
+      actionRequiredId: null,
+      turnId: null,
+      log: [],
+    });
   },
   setPlayers(players: PlayerView[]) {
     setState({ players });
   },
   setConnection(connection: GameState['connection']) {
     setState({ connection });
+  },
+  /** 用快照校正本地状态：手牌、底池、筹码与行动方都以服务端为准。 */
+  syncSnapshot(snapshot: RoomSnapshot) {
+    if (!snapshot || !snapshot.ok) return;
+    setState({
+      players: snapshot.players ?? state.players,
+      // 摊牌后后端会把底池清零，但界面要保留「本局底池」用于结算展示。
+      pot: state.winnerId !== null ? state.pot : (snapshot.pot ?? state.pot),
+      hand: snapshot.hole ?? state.hand,
+      turnId: snapshot.turn ?? null,
+      actionRequiredId: snapshot.turn ?? null,
+    });
   },
   /** WS 事件驱动的状态更新，是前端状态机的核心入口。 */
   applyEvent(event: RoomEvent) {
@@ -78,28 +122,51 @@ const store = {
         break;
       }
       case 'GameStarted': {
-        setState({ community: [], pot: 0, winnerId: null, handDesc: '', actionRequiredId: null });
-        appendLog('牌局开始');
+        setState({
+          community: [],
+          hand: [],
+          pot: 0,
+          gameStarted: true,
+          winnerId: null,
+          handDesc: '',
+          actionRequiredId: null,
+          turnId: null,
+        });
+        appendLog('牌局开始，正在发牌');
         break;
       }
       case 'CommunityCard': {
+        // 后端已按增量广播，这里再兜一层 5 张上限，防止重连回放造成重复。
+        if (state.community.length >= 5) break;
         setState({ community: [...state.community, event.card] });
         appendLog(`公共牌：${event.card}`);
         break;
       }
       case 'ActionRequired': {
-        setState({ actionRequiredId: event.player_id, timeoutSecs: event.timeout_secs });
-        appendLog(`等待玩家 ${event.player_id} 行动（${event.timeout_secs}s）`);
+        setState({
+          actionRequiredId: event.player_id,
+          turnId: event.player_id,
+          timeoutSecs: event.timeout_secs,
+        });
+        appendLog(`轮到 ${playerName(event.player_id)} 行动（${event.timeout_secs}s）`);
         break;
       }
       case 'PlayerAction': {
-        const amount = event.amount === null ? '' : ` ${event.amount}`;
-        appendLog(`玩家 ${event.player_id} ${event.action}${amount}`);
+        const label = ACTION_LABELS[event.action] ?? event.action;
+        const amount = event.amount === null || event.amount === undefined ? '' : ` ${event.amount}`;
+        setState({ pot: event.pot ?? state.pot, actionRequiredId: null });
+        appendLog(`${playerName(event.player_id)} ${label}${amount}`);
         break;
       }
       case 'GameFinished': {
-        setState({ winnerId: event.winner_id, handDesc: event.hand_desc, pot: event.pot, actionRequiredId: null });
-        appendLog(`玩家 ${event.winner_id} 获胜（${event.hand_desc}），奖池 ${event.pot}`);
+        setState({
+          winnerId: event.winner_id,
+          handDesc: event.hand_desc,
+          pot: event.pot,
+          actionRequiredId: null,
+          turnId: null,
+        });
+        appendLog(`${playerName(event.winner_id)} 获胜（${event.hand_desc}），底池 ${event.pot}`);
         break;
       }
       case 'Error': {

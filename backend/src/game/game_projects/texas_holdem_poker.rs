@@ -51,7 +51,14 @@ pub fn build_texas_holdem_rule_with_seed(seed: u64) -> Arc<GameRule> {
 
     let game_start: GameCB = Arc::new(move |players, _items, ctx| {
         let mut deck = Deck::new();
-        deck.shuffle_with_seed(seed);
+        // 每局都用新种子重新洗牌，否则同一个房间「再来一局」会发到完全相同的牌。
+        let round_seed = seed.wrapping_add(
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|duration| duration.as_nanos() as u64)
+                .unwrap_or(0),
+        );
+        deck.shuffle_with_seed(round_seed);
 
         let mut hands: HashMap<usize, Vec<Card>> = HashMap::new();
         for player in players.lock().unwrap().iter() {
