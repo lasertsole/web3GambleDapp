@@ -1,5 +1,8 @@
 # Sherry 运行时记录（dev 最新代码）
 
+> 说明：Phase 0–6 及各阶段计划文档均已执行完成并删除。本文中出现的文件名（如
+> `phase-0-bootstrap.md`、`phase-6-test-hardening.md`）是当时的执行历史记录，仅作证据引用，非现存可打开的文件。
+
 - 记录时间：2026-12-13T21:17:48+08:00
 - Sherry 仓库：`/home/honor/Desktop/project/sherry_agent`
 - 分支：`dev`，HEAD：`4786e266295f2557e4ee66d7240a300e98ae0832`

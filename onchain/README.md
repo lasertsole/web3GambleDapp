@@ -2,7 +2,7 @@
 
 > 仅在 localnet / devnet / testnet 使用。不要部署到主网，不要接收真实资金。
 
-本目录是按照 `TODO/phase-4-onchain-solana.md` 生成的 Anchor workspace 骨架：
+本目录是 Anchor workspace 骨架（Phase 4 计划已执行完毕并删除）：
 
 - `programs/gamble_escrow/src/lib.rs`：PDA 托管 + authority 结算合约草案
 - `tests/gamble_escrow.ts`：normal / non-authority / amount-mismatch 测试草案

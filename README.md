@@ -63,7 +63,7 @@ anchor build    # 需要 solana / anchor CLI
 5. **可观测性**：`tracing` / `prometheus` 指标与告警（Phase 6 计划项，尚未实现）。
 6. **部署**：容器化 + 多副本 + 反向代理 TLS。
 
-详见 [`docs/SECURITY.md`](docs/SECURITY.md) 与 [`TODO/phase-6-production.md`](TODO/phase-6-production.md)。
+详见 [`docs/SECURITY.md`](docs/SECURITY.md)。Sherry 执行记录与证据见 [`TODO/sherry-runtime-report.md`](TODO/sherry-runtime-report.md)。
 
 ## 维护者
 
