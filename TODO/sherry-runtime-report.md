@@ -357,3 +357,32 @@ Doc-tests gambling             ... test result: ok. 0 passed; 0 failed
 - 工作树中 `TODO/sherry_dispatch.py`、`TODO/sherry-dispatch-log.jsonl` 为我方下发脚本与日志，
   `backend/tests/api.rs`、`backend/tests/compare_high.rs` 为此前阶段我方直接推进时生成；
   Sherry 本次提交只包含 4 个指定文件，没有夹带其他改动。
+
+### 事后代码级复核：`_manager` 未定义 bug 的精确定位（2026-12-13 23:13）
+
+之前只从日志看到 `name '_manager' is not defined`，现在在 dev HEAD `7530c9bd` 上定位到根因，可稳定复现：
+
+- 复现（干净 venv 直接调用）：
+  ```python
+  import server.service.browser_manager._singleton as s
+  hasattr(s, "_manager")        # False
+  s.get_browser_manager()       # NameError: name '_manager' is not defined
+  ```
+- 根因：单例状态 `_manager` 定义在 `server/service/browser_manager/_manager.py:137`
+  （`_manager: BrowserManager | None = None`），但访问器 `get_browser_manager()` 在
+  `server/service/browser_manager/_singleton.py`，只 `from ._manager import BrowserManager`，
+  **没有把 `_manager` 变量一起导入，也没有在本模块初始化**。`_singleton.py:21-26` 用
+  `global _manager` 读写一个本模块从不存在的名字 → `NameError`。
+- 触发链：`session/cleanup.py::purge_session_data`（第 193-200 行）调用
+  `get_browser_manager().close_session(...)` → `NameError` → 被 `except` 吞掉只打 warning，
+  表现为「Failed to close browser pages ... name '_manager' is not defined」。
+  这是 `14fe595a`（2026-12-07「split the three oversized modules into stable-facade packages」）
+  拆分模块时把状态和访问器分到不同文件引入的回归。
+- 影响：会话删除时无法立即释放该会话的 Chromium 页面（每页约 100-200 MB），
+  只能等 1800s 空闲清扫；因 fail-open，不会中断主流程，属资源泄漏级 bug。
+- **测试盲区**：`tests/server/test_clear_session_browser_pages.py` 用
+  `monkeypatch.setattr(bm, "get_browser_manager", lambda: manager)` 替换了真实访问器，
+  从未走到有缺陷的真实实现，故 2 个测试全绿仍漏掉此 bug。
+- 建议修复：在 `_singleton.py` 模块级初始化 `_manager: BrowserManager | None = None`
+  （并把 `_manager.py` 里孤立的那行删除，避免两处状态分叉），再补一个不打桩、直接调
+  `get_browser_manager()` 的回归测试。**尚未修改 Sherry 代码**，等用户确认是否下发修复。
